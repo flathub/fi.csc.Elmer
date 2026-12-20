@@ -1,0 +1,28 @@
+--- a/ElmerGUI/Application/src/meshingthread.cpp
++++ b/ElmerGUI/Application/src/meshingthread.cpp
+@@ -155,1 +155,7 @@
+-      rv = nglib::Ng_GenerateVolumeMesh(ngmesh, mp);
++      try {
++        rv = nglib::Ng_GenerateVolumeMesh(ngmesh, mp);
++      } catch (...) {
++        // MainWindow owns the original mesh and frees it on failure.
++        ngmesh = nullptr;
++        return;
++      }
+--- a/ElmerGUI/Application/src/mainwindow.cpp
++++ b/ElmerGUI/Application/src/mainwindow.cpp
+@@ -214,3 +214,1 @@
+   connect(meshingThread, SIGNAL(finished()), this, SLOT(meshingFinishedSlot()));
+-  connect(meshingThread, SIGNAL(terminated()), this,
+-          SLOT(meshingTerminatedSlot()));
+@@ -5593,2 +5591,10 @@
+ void MainWindow::meshingFinishedSlot() {
++  if (activeGenerator == GEN_NGLIB && !meshingThread->getNgMesh()) {
++    meshingTerminatedSlot();
++    logMessage("Netgen volume meshing failed. Check the surface for intersections.");
++    const auto args = QCoreApplication::arguments();
++    if (args.contains("-e") || args.contains("-nogui"))
++      QCoreApplication::exit(1);
++    return;
++  }
+   logMessage("Mesh generation ready");
